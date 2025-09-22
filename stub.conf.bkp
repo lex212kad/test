@@ -1,0 +1,74 @@
+# статическая заглушка
+
+map $sent_http_content_type $expires {
+    "text/html"                 1s;
+    "text/html; charset=utf-8"  1s;
+    default                     7d;
+}
+
+server {
+    # редиректы на https
+    server_name xn--80aafaxhj3c.xn--p1ai www.xn--80aafaxhj3c.xn--p1ai;
+    listen ______:80 default_server; #TODO
+    return 301 https://$host$request_uri;
+}
+
+server {
+    server_name xn--80aafaxhj3c.xn--p1ai www.xn--80aafaxhj3c.xn--p1ai;
+
+    ssl_certificate     "/var/www/httpd-cert/www-root/_____.crtca"; #TODO
+    ssl_certificate_key "/var/www/httpd-cert/www-root/_____.key";#TODO
+    ssl_protocols TLSv1 TLSv1.1 TLSv1.2 TLSv1.3;
+    ssl_ciphers EECDH:+AES256:-3DES:RSA+AES:!NULL:!RC4;
+    ssl_prefer_server_ciphers on;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    ssl_dhparam /etc/ssl/certs/dhparam4096.pem; #TODO
+
+    listen ______:443 ssl default_server; #TODO
+
+    # корень со статиками заглушки
+    root /home/tmalin/razvivai-stub;   #TODO
+    index index.html;
+
+    # базовые логи
+    access_log /var/www/httpd-logs/access.log; #TODO
+    error_log  /var/www/httpd-logs/error.log notice; #TODO
+
+    # производительность
+    gzip on;
+    gzip_comp_level 5;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml;
+
+    # правильные типы для шрифтов
+    types {
+	text/html html;
+	image/svg+xml svg;
+	image/webp webp;
+        application/font-woff  woff;
+        font/woff2             woff2;
+    }
+    
+    add_header X-Content-Type-Options nosniff always;
+
+    # CORS/кеш для шрифтов и статики
+    location ~* \.(woff2?|ttf|otf)$ {
+        add_header Access-Control-Allow-Origin "*" always;
+        expires 30d;
+    }
+
+    location ~* \.(js|css|svg|png|jpg|jpeg|gif|webp)$ {
+        expires 7d;
+        add_header Cache-Control "public";
+        try_files $uri =404;
+    }
+
+    # корень сайта — всегда index.html
+    location / {
+        try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache, no-store, must-revalidate" always;
+        add_header Pragma "no-cache" always;
+	add_header Expires "0" always;
+        expires $expires;
+    }
+}
+
